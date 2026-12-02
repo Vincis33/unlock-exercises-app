@@ -1,0 +1,7 @@
+CREATE TABLE exercises (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT, status TEXT NOT NULL DEFAULT 'published');
+CREATE TABLE questions (id INTEGER PRIMARY KEY AUTOINCREMENT, exercise_id INTEGER NOT NULL REFERENCES exercises(id), position INTEGER NOT NULL, type TEXT NOT NULL DEFAULT 'multiple_choice', prompt TEXT NOT NULL, options_json TEXT NOT NULL, correct_index INTEGER NOT NULL, explanation TEXT NOT NULL);
+CREATE TABLE participants (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, consent_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE attempts (id TEXT PRIMARY KEY, exercise_id INTEGER NOT NULL, participant_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'in_progress', started_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE attempt_answers (attempt_id TEXT NOT NULL, question_id INTEGER NOT NULL, chosen_index INTEGER NOT NULL, is_correct INTEGER NOT NULL, PRIMARY KEY (attempt_id, question_id));
+CREATE TABLE attempt_scores (exercise_id INTEGER NOT NULL, participant_id INTEGER NOT NULL, attempt_no INTEGER NOT NULL, correct INTEGER NOT NULL, wrong INTEGER NOT NULL, percent REAL NOT NULL, finished_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (exercise_id, participant_id, attempt_no));
+CREATE INDEX idx_attempts_lookup ON attempts(exercise_id, participant_id);
