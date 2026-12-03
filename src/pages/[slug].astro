@@ -1,0 +1,71 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { db } from "../lib/api";
+const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+const ex = await db().prepare("SELECT title,description FROM exercises WHERE slug=? AND status='published'").bind(Astro.params.slug ?? "").first<any>();
+if (!ex) return new Response("Exercise not found", { status: 404 });
+---
+<Layout title={`${ex.title} | Unlock`}>
+  <div id="app" data-base={base} data-slug={Astro.params.slug}>
+    <section id="s-start" class="card">
+      <h1>{ex.title}</h1><p class="muted">{ex.description}</p>
+      <form id="f" novalidate>
+        <label for="n">Name</label><input id="n" type="text" autocomplete="name" required />
+        <label for="e">E-mail</label><input id="e" type="email" autocomplete="email" required />
+        <input class="hp" id="w" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <label class="chk"><input id="c" type="checkbox" /> <span>I agree that Unlock Learning Hub stores my name, e-mail and results to record my progress. <a href="https://unlock.art.br/utility-pages/unlock-privacy-policy" target="_blank" rel="noopener">Privacy policy</a></span></label>
+        <button class="full" id="go" type="submit">Start</button><div class="err" id="err" role="alert"></div>
+      </form>
+    </section>
+    <section id="s-q" class="card hidden">
+      <div class="bar"><i id="pb"></i></div><p class="muted" id="cnt"></p>
+      <h1 id="qp"></h1><div id="opts"></div><div id="fb" class="fb hidden"></div>
+      <button class="full hidden" id="nx"></button>
+    </section>
+    <section id="s-end" class="card hidden">
+      <h1>Your score</h1><div class="big" id="pct"></div><p id="det"></p>
+      <button class="full" id="again">Try again</button>
+    </section>
+  </div>
+  <script>
+    const $ = (i: string) => document.getElementById(i)!;
+    const app = $("app"), base = app.dataset.base!, slug = app.dataset.slug!;
+    let attemptId = "", qs: any[] = [], i = 0, name = "", email = "";
+    const show = (id: string) => ["s-start", "s-q", "s-end"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+    const post = async (p: string, d: any) => {
+      const r = await fetch(`${base}/api/${p}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "Something went wrong."); return j;
+    };
+    function render() {
+      const q = qs[i]; $("cnt").textContent = `Question ${i + 1} of ${qs.length}`;
+      $("pb").style.width = `${(i / qs.length) * 100}%`; $("qp").textContent = q.prompt;
+      $("fb").classList.add("hidden"); $("nx").classList.add("hidden");
+      const o = $("opts"); o.innerHTML = "";
+      q.options.forEach((t: string, k: number) => { const b = document.createElement("button"); b.className = "opt"; b.textContent = t; b.onclick = () => answer(k); o.appendChild(b); });
+    }
+    async function answer(k: number) {
+      const btns = [...$("opts").children] as HTMLButtonElement[]; btns.forEach((b) => (b.disabled = true));
+      try {
+        const r = await post("answer", { attemptId, questionId: qs[i].id, choice: k });
+        btns[r.correctIndex].classList.add("right"); if (!r.correct) btns[k].classList.add("wrong");
+        const fb = $("fb"); fb.className = `fb ${r.correct ? "ok" : "bad"}`;
+        fb.textContent = r.correct ? `Correct! ${r.explanation}` : `Not quite. The correct answer is "${r.correctText}". ${r.explanation}`;
+        const nx = $("nx"); nx.textContent = i + 1 < qs.length ? "Next" : "See my score"; nx.classList.remove("hidden");
+      } catch (e: any) { btns.forEach((b) => (b.disabled = false)); $("fb").className = "fb bad"; $("fb").textContent = e.message; }
+    }
+    $("nx").onclick = async () => {
+      if (++i < qs.length) return render();
+      try { const r = await post("finish", { attemptId }); $("pct").textContent = `${r.percent}%`; $("det").textContent = `${r.correct} correct, ${r.wrong} wrong (out of ${r.total}).`; show("s-end"); }
+      catch (e: any) { $("fb").className = "fb bad"; $("fb").textContent = e.message; i = qs.length - 1; }
+    };
+    async function start() {
+      $("err").textContent = ""; ($("go") as HTMLButtonElement).disabled = true;
+      try {
+        const r = await post("start", { slug, name, email, consent: ($("c") as HTMLInputElement).checked, website: ($("w") as HTMLInputElement).value });
+        attemptId = r.attemptId; qs = r.questions; i = 0; show("s-q"); render();
+      } catch (e: any) { $("err").textContent = e.message; } finally { ($("go") as HTMLButtonElement).disabled = false; }
+    }
+    $("f").onsubmit = (ev) => { ev.preventDefault(); name = ($("n") as HTMLInputElement).value; email = ($("e") as HTMLInputElement).value; start(); };
+    $("again").onclick = start;
+  </script>
+</Layout>
