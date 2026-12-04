@@ -1,0 +1,42 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { db } from "../../lib/api";
+import { getAdmin, sameOrigin } from "../../lib/auth";
+const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+if (!(await getAdmin(Astro.cookies))) return Astro.redirect(`${base}/admin`, 303);
+const D = db();
+const ex = await D.prepare("SELECT id,slug,title FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
+if (!ex) return new Response("Not found", { status: 404 });
+if (Astro.request.method === "POST") {
+  if (!sameOrigin(Astro.request)) return new Response("Forbidden", { status: 403 });
+  const f = await Astro.request.formData(); const pid = Number(f.get("pid"));
+  if (f.get("action") === "delete" && Number.isInteger(pid)) await D.batch([
+    D.prepare("DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM attempts WHERE participant_id=?)").bind(pid),
+    D.prepare("DELETE FROM attempts WHERE participant_id=?").bind(pid),
+    D.prepare("DELETE FROM attempt_scores WHERE participant_id=?").bind(pid),
+    D.prepare("DELETE FROM participants WHERE id=?").bind(pid)]);
+  return Astro.redirect(Astro.url.pathname, 303);
+}
+const people = (await D.prepare(`SELECT p.id,p.name,p.email,s.correct,s.wrong,s.percent,s.attempt_no,s.finished_at,
+ (SELECT group_concat(percent,' → ') FROM (SELECT percent FROM attempt_scores y WHERE y.exercise_id=s.exercise_id AND y.participant_id=s.participant_id ORDER BY attempt_no)) hist
+ FROM attempt_scores s JOIN participants p ON p.id=s.participant_id
+ WHERE s.exercise_id=? AND s.attempt_no=(SELECT MAX(attempt_no) FROM attempt_scores x WHERE x.exercise_id=s.exercise_id AND x.participant_id=s.participant_id)
+ ORDER BY s.finished_at DESC`).bind(ex.id).all<any>()).results;
+const qs = (await D.prepare(`SELECT q.position,q.prompt,COUNT(a.question_id) n,COALESCE(SUM(a.is_correct),0) c FROM questions q
+ LEFT JOIN (SELECT aa.* FROM attempt_answers aa JOIN attempts t ON t.id=aa.attempt_id AND t.status='completed') a ON a.question_id=q.id
+ WHERE q.exercise_id=? GROUP BY q.id ORDER BY q.position`).bind(ex.id).all<any>()).results;
+---
+<Layout title={`${ex.title} | Admin`} wide>
+  <p><a href={`${base}/admin`}>← Back</a></p>
+  <h1>{ex.title}</h1>
+  <p class="muted">{people.length} unique participants (latest attempt of each) · <a href={`${base}/admin/csv/${ex.slug}`}>Download CSV</a></p>
+  <h2>Participants</h2>
+  <div class="tw"><table><thead><tr><th>Name</th><th>E-mail</th><th>Correct</th><th>Wrong</th><th>%</th><th>Attempts</th><th>History (%)</th><th>Date</th><th></th></tr></thead><tbody>
+    {people.map((p) => (<tr><td>{p.name}</td><td>{p.email}</td><td>{p.correct}</td><td>{p.wrong}</td><td>{p.percent}</td><td>{p.attempt_no}</td><td>{p.hist}</td><td>{p.finished_at}</td>
+      <td><form method="post" onsubmit="return confirm('Delete this student and all their data?')"><input type="hidden" name="action" value="delete" /><input type="hidden" name="pid" value={p.id} /><button type="submit" style="padding:6px 10px;background:var(--no)">Delete</button></form></td></tr>))}
+  </tbody></table></div>
+  <h2>Per question (latest attempts only)</h2>
+  <div class="tw"><table><thead><tr><th>#</th><th>Question</th><th>Answers</th><th>Correct</th><th>% correct</th></tr></thead><tbody>
+    {qs.map((q) => (<tr><td>{q.position}</td><td>{q.prompt}</td><td>{q.n}</td><td>{q.c}</td><td>{q.n ? Math.round((q.c / q.n) * 1000) / 10 : "-"}</td></tr>))}
+  </tbody></table></div>
+</Layout>

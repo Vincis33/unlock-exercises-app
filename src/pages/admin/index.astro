@@ -1,0 +1,52 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { db } from "../../lib/api";
+import { getAdmin, login, logout, addAdmin, changePw, sameOrigin } from "../../lib/auth";
+const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+let msg = "", ok = "";
+let me = await getAdmin(Astro.cookies);
+if (Astro.request.method === "POST") {
+  if (!sameOrigin(Astro.request)) return new Response("Forbidden", { status: 403 });
+  const f = await Astro.request.formData(); const a = String(f.get("action") ?? ""); const s = (k: string) => String(f.get(k) ?? "");
+  if (a === "login") { const r = await login(s("email"), s("password"), Astro.cookies, base); if (r.ok) return Astro.redirect(`${base}/admin`, 303); msg = r.error; }
+  else if (me && a === "logout") { await logout(Astro.cookies, base); return Astro.redirect(`${base}/admin`, 303); }
+  else if (me && a === "add") { msg = await addAdmin(s("email"), s("password")); if (!msg) ok = "Teacher added."; }
+  else if (me && a === "pw") { msg = await changePw(me.id, s("current"), s("next")); if (!msg) ok = "Password changed."; }
+}
+const D = db();
+const ex = me ? (await D.prepare(`SELECT e.slug,e.title,
+ (SELECT COUNT(DISTINCT participant_id) FROM attempt_scores s WHERE s.exercise_id=e.id) people,
+ (SELECT COUNT(*) FROM attempt_scores s WHERE s.exercise_id=e.id) attempts,
+ (SELECT ROUND(AVG(percent),1) FROM attempt_scores s WHERE s.exercise_id=e.id AND attempt_no=(SELECT MAX(attempt_no) FROM attempt_scores x WHERE x.exercise_id=s.exercise_id AND x.participant_id=s.participant_id)) avg
+ FROM exercises e ORDER BY e.id`).all<any>()).results : [];
+const team = me ? (await D.prepare("SELECT email FROM admin_users ORDER BY id").all<any>()).results : [];
+---
+<Layout title="Admin | Unlock" wide>
+  <h1>Teacher area</h1>
+  {msg && <p class="err">{msg}</p>}{ok && <p class="fb ok">{ok}</p>}
+  {!me ? (
+    <form method="post" class="card" style="max-width:420px">
+      <input type="hidden" name="action" value="login" />
+      <label for="e">E-mail</label><input id="e" name="email" type="email" required autocomplete="username" />
+      <label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password" />
+      <button class="full" type="submit">Sign in</button>
+    </form>
+  ) : (<>
+    <p class="muted">Signed in as {me.email}</p>
+    <form method="post"><input type="hidden" name="action" value="logout" /><button type="submit">Sign out</button></form>
+    <h2>Exercises</h2>
+    <div class="tw"><table><thead><tr><th>Exercise</th><th>Participants</th><th>Attempts</th><th>Avg. (latest attempts)</th></tr></thead><tbody>
+      {ex.map((e) => (<tr><td><a href={`${base}/admin/${e.slug}`}>{e.title}</a></td><td>{e.people}</td><td>{e.attempts}</td><td>{e.avg ?? "-"}{e.avg != null && "%"}</td></tr>))}
+    </tbody></table></div>
+    <h2>Teachers</h2>
+    <p class="muted">{team.map((t) => t.email).join(" · ")}</p>
+    <form method="post" class="card"><input type="hidden" name="action" value="add" /><strong>Add teacher</strong>
+      <label for="ne">E-mail</label><input id="ne" name="email" type="email" required />
+      <label for="np">Temporary password (min. 10 characters)</label><input id="np" name="password" type="password" minlength="10" required autocomplete="new-password" />
+      <button class="full" type="submit">Add</button></form>
+    <form method="post" class="card" style="margin-top:12px"><input type="hidden" name="action" value="pw" /><strong>Change my password</strong>
+      <label for="cp">Current password</label><input id="cp" name="current" type="password" required autocomplete="current-password" />
+      <label for="xp">New password (min. 10 characters)</label><input id="xp" name="next" type="password" minlength="10" required autocomplete="new-password" />
+      <button class="full" type="submit">Change</button></form>
+  </>)}
+</Layout>

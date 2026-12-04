@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-const { title = "Unlock Exercises" } = Astro.props;
+const { title = "Unlock Exercises", wide = false } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
@@ -10,5 +10,5 @@ const { title = "Unlock Exercises" } = Astro.props;
     <meta name="robots" content="noindex" />
     <title>{title}</title>
   </head>
-  <body><main><slot /></main></body>
+  <body><main class={wide ? "wide" : ""}><slot /></main></body>
 </html>
