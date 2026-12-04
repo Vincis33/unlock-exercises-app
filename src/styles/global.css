@@ -18,3 +18,5 @@ button:disabled{opacity:.5;cursor:default}.full{width:100%;margin-top:16px}
 a{color:var(--brand)}.hidden{display:none}
 main.wide{max-width:1000px}h2{font-size:1.15rem;margin:26px 0 8px}.tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}
+textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink)}
+input[type=number]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink)}summary{cursor:pointer;font-weight:600}

@@ -29,7 +29,7 @@ const qs = (await D.prepare(`SELECT q.position,q.prompt,COUNT(a.question_id) n,C
 <Layout title={`${ex.title} | Admin`} wide>
   <p><a href={`${base}/admin`}>← Back</a></p>
   <h1>{ex.title}</h1>
-  <p class="muted">{people.length} unique participants (latest attempt of each) · <a href={`${base}/admin/csv/${ex.slug}`}>Download CSV</a></p>
+  <p class="muted">{people.length} unique participants (latest attempt of each) · <a href={`${base}/admin/csv/${ex.slug}`}>Download CSV</a> · <a href={`${base}/admin/edit/${ex.slug}`}>Edit exercise</a></p>
   <h2>Participants</h2>
   <div class="tw"><table><thead><tr><th>Name</th><th>E-mail</th><th>Correct</th><th>Wrong</th><th>%</th><th>Attempts</th><th>History (%)</th><th>Date</th><th></th></tr></thead><tbody>
     {people.map((p) => (<tr><td>{p.name}</td><td>{p.email}</td><td>{p.correct}</td><td>{p.wrong}</td><td>{p.percent}</td><td>{p.attempt_no}</td><td>{p.hist}</td><td>{p.finished_at}</td>

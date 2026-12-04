@@ -1,0 +1,95 @@
+---
+import Layout from "../../../layouts/Layout.astro";
+import { db } from "../../../lib/api";
+import { getAdmin, sameOrigin } from "../../../lib/auth";
+const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+if (!(await getAdmin(Astro.cookies))) return Astro.redirect(`${base}/admin`, 303);
+const D = db();
+const ex = await D.prepare("SELECT id,slug,title,description,status FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
+if (!ex) return new Response("Not found", { status: 404 });
+let err = "";
+const done = (m: string) => Astro.redirect(`${Astro.url.pathname}?m=${encodeURIComponent(m)}`, 303);
+const clean = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+function build(prompt: string, optsText: string, correct: number, expl: string) {
+  const opts = optsText.split("\n").map((o) => o.trim().slice(0, 120)).filter(Boolean);
+  if (!prompt || !expl) return { error: "Question and explanation are required." };
+  if (opts.length < 2 || opts.length > 4) return { error: "Use 2 to 4 options (one per line)." };
+  if (!Number.isInteger(correct) || correct < 1 || correct > opts.length) return { error: "Correct option number is invalid." };
+  return { prompt, opts: JSON.stringify(opts), correct: correct - 1, expl };
+}
+const INS = "INSERT INTO questions (exercise_id,position,prompt,options_json,correct_index,explanation) VALUES (?,?,?,?,?,?)";
+const nextPos = async () => (await D.prepare("SELECT COALESCE(MAX(position),0)+1 p FROM questions WHERE exercise_id=?").bind(ex.id).first<any>()).p;
+if (Astro.request.method === "POST") {
+  if (!sameOrigin(Astro.request)) return new Response("Forbidden", { status: 403 });
+  const f = await Astro.request.formData(); const a = clean(f.get("action"), 20); const g = (k: string, m = 500) => clean(f.get(k), m);
+  if (a === "save") {
+    const st = g("status") === "published" ? "published" : "draft";
+    if (!g("title", 100)) err = "Title is required.";
+    else { await D.prepare("UPDATE exercises SET title=?,description=?,status=? WHERE id=?").bind(g("title", 100), g("description", 300), st, ex.id).run(); return done("Saved."); }
+  } else if (a === "addq") {
+    const r = build(g("prompt", 300), g("options", 600), Number(g("correct")), g("expl", 400));
+    if ("error" in r) err = r.error; else { await D.prepare(INS).bind(ex.id, await nextPos(), r.prompt, r.opts, r.correct, r.expl).run(); return done("Question added."); }
+  } else if (a === "editq") {
+    const qid = Number(g("qid")); const q = await D.prepare("SELECT (SELECT COUNT(*) FROM attempt_answers WHERE question_id=q.id) n FROM questions q WHERE id=? AND exercise_id=?").bind(qid, ex.id).first<any>();
+    if (!q) err = "Question not found.";
+    else if (q.n > 0) { if (!g("prompt", 300) || !g("expl", 400)) err = "Question and explanation are required."; else { await D.prepare("UPDATE questions SET prompt=?,explanation=? WHERE id=?").bind(g("prompt", 300), g("expl", 400), qid).run(); return done("Question updated."); } }
+    else { const r = build(g("prompt", 300), g("options", 600), Number(g("correct")), g("expl", 400)); if ("error" in r) err = r.error; else { await D.prepare("UPDATE questions SET prompt=?,options_json=?,correct_index=?,explanation=? WHERE id=?").bind(r.prompt, r.opts, r.correct, r.expl, qid).run(); return done("Question updated."); } }
+  } else if (a === "delq") {
+    const r = await D.prepare("DELETE FROM questions WHERE id=? AND exercise_id=? AND NOT EXISTS (SELECT 1 FROM attempt_answers WHERE question_id=questions.id)").bind(Number(g("qid")), ex.id).run();
+    if (r.meta.changes) return done("Question deleted."); err = "Questions that already have answers cannot be deleted.";
+  } else if (a === "import") {
+    const lines = String(f.get("bulk") ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 100); const rows: any[] = [];
+    for (const [i, l] of lines.entries()) {
+      const p = l.split("|").map((x) => x.trim());
+      if (p.length < 5) { err = `Line ${i + 1}: use  question | option | option | ... | correct number | explanation`; break; }
+      const r = build(p[0].slice(0, 300), p.slice(1, -2).join("\n"), Number(p[p.length - 2]), p[p.length - 1].slice(0, 400));
+      if ("error" in r) { err = `Line ${i + 1}: ${r.error}`; break; } rows.push(r);
+    }
+    if (!err && !rows.length) err = "Nothing to import.";
+    if (!err) { const p0 = await nextPos(); await D.batch(rows.map((r, i) => D.prepare(INS).bind(ex.id, p0 + i, r.prompt, r.opts, r.correct, r.expl))); return done(`${rows.length} questions imported.`); }
+  } else if (a === "dup") {
+    let slug = `${ex.slug}-copy`.slice(0, 60), n = 2;
+    while (await D.prepare("SELECT 1 FROM exercises WHERE slug=?").bind(slug).first()) slug = `${ex.slug}-copy-${n++}`;
+    const r = await D.prepare("INSERT INTO exercises (slug,title,description,status) VALUES (?,?,?,'draft')").bind(slug, `${ex.title} (copy)`, ex.description).run();
+    await D.prepare("INSERT INTO questions (exercise_id,position,type,prompt,options_json,correct_index,explanation) SELECT ?,position,type,prompt,options_json,correct_index,explanation FROM questions WHERE exercise_id=?").bind(r.meta.last_row_id, ex.id).run();
+    return Astro.redirect(`${base}/admin/edit/${slug}?m=Duplicated.`, 303);
+  }
+}
+const cur = err ? await D.prepare("SELECT title,description,status FROM exercises WHERE id=?").bind(ex.id).first<any>() : ex;
+const qs = (await D.prepare("SELECT q.*,(SELECT COUNT(*) FROM attempt_answers a WHERE a.question_id=q.id) n FROM questions q WHERE exercise_id=? ORDER BY position").bind(ex.id).all<any>()).results;
+const ok = Astro.url.searchParams.get("m");
+---
+<Layout title={`Edit ${ex.title} | Admin`} wide>
+  <p><a href={`${base}/admin`}>← Back</a> · <a href={`${base}/admin/${ex.slug}`}>Results</a>{cur.status === "published" && <> · <a href={`${base}/${ex.slug}`} target="_blank">Open exercise</a></>}</p>
+  <h1>Edit exercise</h1>
+  {err && <p class="err" role="alert">{err}</p>}{ok && <p class="fb ok">{ok}</p>}
+  <form method="post" class="card"><input type="hidden" name="action" value="save" />
+    <label>Title</label><input type="text" name="title" value={cur.title} maxlength="100" required />
+    <label>Description</label><input type="text" name="description" value={cur.description ?? ""} maxlength="300" />
+    <label>Status</label><select name="status"><option value="draft" selected={cur.status !== "published"}>Draft (hidden)</option><option value="published" selected={cur.status === "published"}>Published</option></select>
+    <p class="muted">URL: {base}/{ex.slug} (cannot be changed)</p>
+    <button type="submit">Save</button></form>
+  <form method="post" style="margin-top:8px"><input type="hidden" name="action" value="dup" /><button type="submit">Duplicate as draft</button></form>
+  <h2>Questions ({qs.length})</h2>
+  {qs.map((q) => (<details class="card" style="margin-bottom:8px"><summary>{q.position}. {q.prompt} {q.n > 0 && <span class="muted">· {q.n} answers</span>}</summary>
+    <form method="post"><input type="hidden" name="action" value="editq" /><input type="hidden" name="qid" value={q.id} />
+      <label>Question</label><input type="text" name="prompt" value={q.prompt} maxlength="300" required />
+      <label>Options (one per line, 2-4){q.n > 0 && " - locked: has answers"}</label><textarea name="options" rows="4" readonly={q.n > 0}>{JSON.parse(q.options_json).join("\n")}</textarea>
+      <label>Correct option number</label><input type="number" name="correct" value={q.correct_index + 1} min="1" max="4" readonly={q.n > 0} />
+      <label>Explanation</label><input type="text" name="expl" value={q.explanation} maxlength="400" required />
+      <button class="full" type="submit">Update</button></form>
+    {q.n === 0 && <form method="post" onsubmit="return confirm('Delete this question?')"><input type="hidden" name="action" value="delq" /><input type="hidden" name="qid" value={q.id} /><button class="full" style="background:var(--no)" type="submit">Delete</button></form>}
+  </details>))}
+  <h2>Add question</h2>
+  <form method="post" class="card"><input type="hidden" name="action" value="addq" />
+    <label>Question (use ___ for the blank)</label><input type="text" name="prompt" maxlength="300" required />
+    <label>Options (one per line, 2-4)</label><textarea name="options" rows="3" required></textarea>
+    <label>Correct option number</label><input type="number" name="correct" value="1" min="1" max="4" required />
+    <label>Explanation</label><input type="text" name="expl" maxlength="400" required />
+    <button class="full" type="submit">Add</button></form>
+  <h2>Import many questions</h2>
+  <form method="post" class="card"><input type="hidden" name="action" value="import" />
+    <p class="muted">One per line: question | option | option | ... | correct number | explanation</p>
+    <textarea name="bulk" rows="6" placeholder="I do ___ like cold days. | NO | NOT | 2 | After do, use not before the verb."></textarea>
+    <button class="full" type="submit">Import</button></form>
+</Layout>
