@@ -5,7 +5,7 @@ import { getAdmin, sameOrigin } from "../../../lib/auth";
 const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
 if (!(await getAdmin(Astro.cookies))) return Astro.redirect(`${base}/admin`, 303);
 const D = db();
-const ex = await D.prepare("SELECT id,slug,title,description,status FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
+const ex = await D.prepare("SELECT id,slug,title,description,status,level FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
 if (!ex) return new Response("Not found", { status: 404 });
 let err = "";
 const done = (m: string) => Astro.redirect(`${Astro.url.pathname}?m=${encodeURIComponent(m)}`, 303);
@@ -17,6 +17,7 @@ function build(prompt: string, optsText: string, correct: number, expl: string) 
   if (!Number.isInteger(correct) || correct < 1 || correct > opts.length) return { error: "Correct option number is invalid." };
   return { prompt, opts: JSON.stringify(opts), correct: correct - 1, expl };
 }
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const INS = "INSERT INTO questions (exercise_id,position,prompt,options_json,correct_index,explanation) VALUES (?,?,?,?,?,?)";
 const nextPos = async () => (await D.prepare("SELECT COALESCE(MAX(position),0)+1 p FROM questions WHERE exercise_id=?").bind(ex.id).first<any>()).p;
 if (Astro.request.method === "POST") {
@@ -25,7 +26,7 @@ if (Astro.request.method === "POST") {
   if (a === "save") {
     const st = g("status") === "published" ? "published" : "draft";
     if (!g("title", 100)) err = "Title is required.";
-    else { await D.prepare("UPDATE exercises SET title=?,description=?,status=? WHERE id=?").bind(g("title", 100), g("description", 300), st, ex.id).run(); return done("Saved."); }
+    else { await D.prepare("UPDATE exercises SET title=?,description=?,status=?,level=? WHERE id=?").bind(g("title", 100), g("description", 300), st, LEVELS.includes(g("level")) ? g("level") : null, ex.id).run(); return done("Saved."); }
   } else if (a === "addq") {
     const r = build(g("prompt", 300), g("options", 600), Number(g("correct")), g("expl", 400));
     if ("error" in r) err = r.error; else { await D.prepare(INS).bind(ex.id, await nextPos(), r.prompt, r.opts, r.correct, r.expl).run(); return done("Question added."); }
@@ -50,12 +51,12 @@ if (Astro.request.method === "POST") {
   } else if (a === "dup") {
     let slug = `${ex.slug}-copy`.slice(0, 60), n = 2;
     while (await D.prepare("SELECT 1 FROM exercises WHERE slug=?").bind(slug).first()) slug = `${ex.slug}-copy-${n++}`;
-    const r = await D.prepare("INSERT INTO exercises (slug,title,description,status) VALUES (?,?,?,'draft')").bind(slug, `${ex.title} (copy)`, ex.description).run();
+    const r = await D.prepare("INSERT INTO exercises (slug,title,description,status,level) VALUES (?,?,?,'draft',?)").bind(slug, `${ex.title} (copy)`, ex.description, ex.level).run();
     await D.prepare("INSERT INTO questions (exercise_id,position,type,prompt,options_json,correct_index,explanation) SELECT ?,position,type,prompt,options_json,correct_index,explanation FROM questions WHERE exercise_id=?").bind(r.meta.last_row_id, ex.id).run();
     return Astro.redirect(`${base}/admin/edit/${slug}?m=Duplicated.`, 303);
   }
 }
-const cur = err ? await D.prepare("SELECT title,description,status FROM exercises WHERE id=?").bind(ex.id).first<any>() : ex;
+const cur = err ? await D.prepare("SELECT title,description,status,level FROM exercises WHERE id=?").bind(ex.id).first<any>() : ex;
 const qs = (await D.prepare("SELECT q.*,(SELECT COUNT(*) FROM attempt_answers a WHERE a.question_id=q.id) n FROM questions q WHERE exercise_id=? ORDER BY position").bind(ex.id).all<any>()).results;
 const ok = Astro.url.searchParams.get("m");
 ---
@@ -66,6 +67,7 @@ const ok = Astro.url.searchParams.get("m");
   <form method="post" class="card"><input type="hidden" name="action" value="save" />
     <label>Title</label><input type="text" name="title" value={cur.title} maxlength="100" required />
     <label>Description</label><input type="text" name="description" value={cur.description ?? ""} maxlength="300" />
+    <label>Level</label><select name="level"><option value="">No level</option>{LEVELS.map((l) => <option value={l} selected={cur.level === l}>{l}</option>)}</select>
     <label>Status</label><select name="status"><option value="draft" selected={cur.status !== "published"}>Draft (hidden)</option><option value="published" selected={cur.status === "published"}>Published</option></select>
     <p class="muted">URL: {base}/{ex.slug} (cannot be changed)</p>
     <button type="submit">Save</button></form>

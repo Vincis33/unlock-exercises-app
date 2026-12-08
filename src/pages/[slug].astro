@@ -1,19 +1,24 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { db } from "../lib/api";
+import { getAdmin } from "../lib/auth";
+const CONTACT = "learn@unlock.art.br";
 const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-const ex = await db().prepare("SELECT title,description FROM exercises WHERE slug=? AND status='published'").bind(Astro.params.slug ?? "").first<any>();
-if (!ex) return new Response("Exercise not found", { status: 404 });
+const ex = await db().prepare("SELECT title,description,status FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
+if (!ex || (ex.status !== "published" && !(await getAdmin(Astro.cookies)))) return new Response("Exercise not found", { status: 404 });
 ---
 <Layout title={`${ex.title} | Unlock`}>
   <div id="app" data-base={base} data-slug={Astro.params.slug}>
+    <p><a href={`${base}/`}>← All exercises</a></p>
     <section id="s-start" class="card">
+      {ex.status !== "published" && <p class="fb bad">Draft preview: only teachers can see this page.</p>}
       <h1>{ex.title}</h1><p class="muted">{ex.description}</p>
       <form id="f" novalidate>
         <label for="n">Name</label><input id="n" type="text" autocomplete="name" required />
         <label for="e">E-mail</label><input id="e" type="email" autocomplete="email" required />
         <input class="hp" id="w" tabindex="-1" autocomplete="off" aria-hidden="true" />
-        <label class="chk"><input id="c" type="checkbox" /> <span>I agree that Unlock Learning Hub stores my name, e-mail and results to record my progress. <a href="https://unlock.art.br/utility-pages/unlock-privacy-policy" target="_blank" rel="noopener">Privacy policy</a></span></label>
+        <label class="chk"><input id="c" type="checkbox" /> <span>I am 18 or older, or my parent/guardian agrees, and I agree that Unlock Learning Hub stores my name, e-mail and results to record my progress. <a href="https://unlock.art.br/utility-pages/unlock-privacy-policy" target="_blank" rel="noopener">Privacy policy</a></span></label>
+        <details class="muted" style="margin-top:10px"><summary>What we store</summary><p>Your name, e-mail, answers to this exercise and your scores. We use them only to show your results and help your teachers follow your progress. We do not sell or share them. To see or delete your data, write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p></details>
         <button class="full" id="go" type="submit">Start</button><div class="err" id="err" role="alert"></div>
       </form>
     </section>
@@ -24,7 +29,7 @@ if (!ex) return new Response("Exercise not found", { status: 404 });
     </section>
     <section id="s-end" class="card hidden">
       <h1>Your score</h1><div class="big" id="pct"></div><p id="det"></p>
-      <button class="full" id="again">Try again</button>
+      <button class="full alt" id="again">Try again</button>
     </section>
   </div>
   <script>

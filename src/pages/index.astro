@@ -2,9 +2,22 @@
 import Layout from "../layouts/Layout.astro";
 import { db } from "../lib/api";
 const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-const { results } = await db().prepare("SELECT slug,title,description FROM exercises WHERE status='published' ORDER BY id").all<any>();
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const { results } = await db().prepare("SELECT slug,title,description,level FROM exercises WHERE status='published' ORDER BY id").all<any>();
+const groups = [...LEVELS, ""].map((l) => ({ l, items: results.filter((e) => (e.level ?? "") === l) })).filter((g) => g.items.length);
 ---
-<Layout title="Unlock Exercises">
-  <h1>Unlock Exercises</h1><p class="muted">Practice your English.</p>
-  {results.map((e) => (<a class="card" style="display:block;margin-bottom:12px;text-decoration:none;color:inherit" href={`${base}/${e.slug}`}><strong>{e.title}</strong><br /><span class="muted">{e.description}</span></a>))}
+<Layout title="Exercises | Unlock">
+  <h1>Exercises</h1><p class="muted">Choose your level and practice your English.</p>
+  {groups.length === 0 && <p class="muted">No exercises available yet.</p>}
+  <div class="chips" id="chips"><button data-l="all" class="on" type="button">All</button>{LEVELS.map((l) => <button data-l={l} type="button" disabled={!groups.some((g) => g.l === l)}>{l}</button>)}</div>
+  {groups.map((g) => (<section data-l={g.l}><h2>{g.l ? `Level ${g.l}` : "Other"}</h2>
+    {g.items.map((e) => (<a class="card item" href={`${base}/${e.slug}`}><strong>{e.title}</strong><span class="muted">{e.description}</span></a>))}</section>))}
+  <script>
+    const chips = document.getElementById("chips")!;
+    chips.addEventListener("click", (ev) => {
+      const b = (ev.target as HTMLElement).closest("button"); if (!b || b.disabled) return;
+      chips.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      document.querySelectorAll("section[data-l]").forEach((s) => ((s as HTMLElement).hidden = b.dataset.l !== "all" && (s as HTMLElement).dataset.l !== b.dataset.l));
+    });
+  </script>
 </Layout>

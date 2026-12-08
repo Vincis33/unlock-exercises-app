@@ -8,7 +8,17 @@ const { title = "Unlock Exercises", wide = false } = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700&display=swap" rel="stylesheet" />
     <title>{title}</title>
   </head>
   <body><main class={wide ? "wide" : ""}><slot /></main></body>
+  <script is:inline>
+    // tells the Webflow page how tall this app is, so the iframe can resize itself
+    (function () {
+      function send() { if (window.parent !== window) window.parent.postMessage({ type: "unlock-height", h: Math.ceil(document.documentElement.getBoundingClientRect().height) }, "*"); }
+      new ResizeObserver(send).observe(document.documentElement); window.addEventListener("load", send);
+    })();
+  </script>
 </html>

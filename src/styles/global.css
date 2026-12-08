@@ -1,5 +1,4 @@
-:root{--bg:#f6f7fb;--card:#fff;--ink:#14213d;--muted:#5b6478;--brand:#4f46e5;--ok:#15803d;--okbg:#dcfce7;--no:#b91c1c;--nobg:#fee2e2;--line:#dfe3ee}
-@media(prefers-color-scheme:dark){:root{--bg:#10131c;--card:#1a1f2e;--ink:#eef1f8;--muted:#a3adc4;--brand:#818cf8;--ok:#86efac;--okbg:#14301f;--no:#fca5a5;--nobg:#3b1519;--line:#2c3348}}
+:root{--bg:#ffffff;--card:#eeedf3;--ink:#7a4615;--muted:#6b5a4a;--brand:#037931;--accent:#9f390d;--ok:#037931;--okbg:#e4f1e9;--no:#b3261e;--nobg:#fbe9e7;--line:#d9d7e2;--sun:#ffea04}
 *{box-sizing:border-box}html,body{margin:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
 main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
@@ -20,3 +19,17 @@ main.wide{max-width:1000px}h2{font-size:1.15rem;margin:26px 0 8px}.tw{overflow-x
 table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}
 textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink)}
 input[type=number]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink)}summary{cursor:pointer;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.chips button{background:var(--card);color:var(--ink);border:2px solid var(--line);padding:8px 14px}
+.chips button.on{background:var(--brand);border-color:var(--brand);color:#fff}.item{display:block;margin-bottom:10px;text-decoration:none;color:inherit}.item span{display:block}
+
+/* Unlock brand: green #037931, rust #9f390d, brown text #7a4615, light panel #eeedf3 */
+html,body{background:transparent}
+body{font-family:"Exo 2",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{color:var(--brand)}
+button{border-radius:999px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+button.alt{background:var(--accent)}
+.opt,.chips button{text-transform:none;letter-spacing:0;font-weight:600}.opt{border-radius:14px}
+.card{border-radius:20px}
+/* Yellow from the door illustration, always with dark text */
+.chips button.on{background:var(--sun);color:#5a3410;border-color:var(--brand)}
+.big{display:inline-block;background:var(--sun);color:#5a3410;padding:2px 26px;border-radius:999px}

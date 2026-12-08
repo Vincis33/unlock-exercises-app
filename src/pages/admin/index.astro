@@ -19,7 +19,7 @@ if (Astro.request.method === "POST") {
   else if (me && a === "pw") { msg = await changePw(me.id, s("current"), s("next")); if (!msg) ok = "Password changed."; }
 }
 const D = db();
-const ex = me ? (await D.prepare(`SELECT e.slug,e.title,e.status,
+const ex = me ? (await D.prepare(`SELECT e.slug,e.title,e.status,e.level,
  (SELECT COUNT(DISTINCT participant_id) FROM attempt_scores s WHERE s.exercise_id=e.id) people,
  (SELECT COUNT(*) FROM attempt_scores s WHERE s.exercise_id=e.id) attempts,
  (SELECT ROUND(AVG(percent),1) FROM attempt_scores s WHERE s.exercise_id=e.id AND attempt_no=(SELECT MAX(attempt_no) FROM attempt_scores x WHERE x.exercise_id=s.exercise_id AND x.participant_id=s.participant_id)) avg
@@ -40,8 +40,8 @@ const team = me ? (await D.prepare("SELECT email FROM admin_users ORDER BY id").
     <p class="muted">Signed in as {me.email}</p>
     <form method="post"><input type="hidden" name="action" value="logout" /><button type="submit">Sign out</button></form>
     <h2>Exercises</h2>
-    <div class="tw"><table><thead><tr><th>Exercise</th><th>Participants</th><th>Attempts</th><th>Avg. (latest attempts)</th><th>Status</th><th></th></tr></thead><tbody>
-      {ex.map((e) => (<tr><td><a href={`${base}/admin/${e.slug}`}>{e.title}</a></td><td>{e.people}</td><td>{e.attempts}</td><td>{e.avg ?? "-"}{e.avg != null && "%"}</td><td>{e.status}</td><td><a href={`${base}/admin/edit/${e.slug}`}>Edit</a></td></tr>))}
+    <div class="tw"><table><thead><tr><th>Exercise</th><th>Level</th><th>Participants</th><th>Attempts</th><th>Avg. (latest attempts)</th><th>Status</th><th></th></tr></thead><tbody>
+      {ex.map((e) => (<tr><td><a href={`${base}/admin/${e.slug}`}>{e.title}</a></td><td>{e.level ?? "-"}</td><td>{e.people}</td><td>{e.attempts}</td><td>{e.avg ?? "-"}{e.avg != null && "%"}</td><td>{e.status}</td><td><a href={`${base}/admin/edit/${e.slug}`}>Edit</a></td></tr>))}
     </tbody></table></div>
     <form method="post" class="card" style="margin-top:12px"><input type="hidden" name="action" value="new" /><strong>New exercise</strong>
       <label for="nt">Title</label><input id="nt" name="title" type="text" maxlength="100" required />

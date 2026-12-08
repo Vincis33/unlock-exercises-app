@@ -1,0 +1,10 @@
+<!-- Paste this into a Webflow Embed element (single page with the exercise list) -->
+<iframe id="unlock-ex" src="https://unlock.art.br/exercicios" title="Unlock Exercises"
+  style="width:100%;border:0;min-height:600px;display:block" loading="lazy"></iframe>
+<script>
+  window.addEventListener("message", function (e) {
+    if (e.origin !== "https://unlock.art.br" || !e.data || e.data.type !== "unlock-height") return;
+    var f = document.getElementById("unlock-ex");
+    if (f) f.style.height = e.data.h + "px";
+  });
+</script>
