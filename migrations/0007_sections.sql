@@ -1,0 +1,2 @@
+ALTER TABLE exercises ADD COLUMN section TEXT;
+ALTER TABLE exercises ADD COLUMN topic INTEGER;

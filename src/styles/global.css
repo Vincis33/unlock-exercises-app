@@ -33,3 +33,20 @@ button.alt{background:var(--accent)}
 /* Yellow from the door illustration, always with dark text */
 .chips button.on{background:var(--sun);color:#5a3410;border-color:var(--brand)}
 .big{display:inline-block;background:var(--sun);color:#5a3410;padding:2px 26px;border-radius:999px}
+/* Level library home */
+.hero{background:#04361a;color:#fff;border-radius:20px;padding:20px;margin-bottom:24px}
+.hero .top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.2)}
+.logo{display:flex;gap:10px;align-items:center;line-height:1.2}.logo small{display:block;color:#cfe3d6;font-size:.7rem;letter-spacing:.08em}
+.mono{width:38px;height:38px;border-radius:10px;background:#e4f1e9;color:#037931;font-weight:800;display:grid;place-items:center}
+.badge{background:var(--sun);color:#5a3410;font-size:.68rem;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:.06em}
+.hero h1{color:#fff;margin:0 0 4px}.hero p{color:#e4f1e9;margin:0 0 6px}.hero .sm{font-size:.85rem;color:#cfe3d6}
+h2.first{margin-top:0}
+.lvls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 24px}
+.lvl{text-align:left;text-transform:none;letter-spacing:0;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:16px;padding:14px;font-weight:400}
+.lvl.on{background:#fff;border-color:var(--c)}.lvl .code{display:flex;justify-content:space-between;font-size:1.6rem;font-weight:800;color:var(--c)}
+.lvl .ico{font-size:1rem}.lvl b{display:block;margin-top:10px;color:#3b2a14}.lvl .d{display:block;font-size:.82rem;color:var(--muted)}
+.lvl i{display:block;height:4px;border-radius:4px;background:var(--c);margin-top:10px}
+.panel{border-top:1px solid var(--line);padding-top:6px}.panel[hidden]{display:none}.ph{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sec{margin-top:18px}.sec h3{margin:0 0 4px;font-size:1.05rem;color:var(--brand)}.soon{padding:14px;background:var(--card);border-radius:14px}
+.topic{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink)}
+.topic small{display:block;color:var(--muted)}.topic em{font-style:normal;font-size:1.5rem;color:var(--c,var(--brand))}.topic:hover{border-color:var(--brand)}

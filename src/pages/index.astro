@@ -1,23 +1,47 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { db } from "../lib/api";
+import Topic from "../components/Topic.astro";
 const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
-const { results } = await db().prepare("SELECT slug,title,description,level FROM exercises WHERE status='published' ORDER BY id").all<any>();
-const groups = [...LEVELS, ""].map((l) => ({ l, items: results.filter((e) => (e.level ?? "") === l) })).filter((g) => g.items.length);
+const LV = [
+  ["A1", "Beginner", "Primeiros passos no inglês.", "#037931"], ["A2", "Elementary", "Construindo sua comunicação.", "#5b9a1f"],
+  ["B1", "Intermediate", "Mais autonomia e fluência.", "#a88600"], ["B2", "Upper Intermediate", "Comunicação com mais precisão.", "#d9741a"],
+  ["C1", "Advanced", "Refinando seu domínio do idioma.", "#9f390d"], ["C2", "Proficiency", "Domínio e sofisticação linguística.", "#5a3410"],
+];
+const SEC = ["Grammar & Vocabulary", "Reading", "Listening", "Speaking"];
+const { results } = await db().prepare("SELECT slug,title,description,level,section,topic FROM exercises WHERE status='published' ORDER BY topic IS NULL, topic, id").all<any>();
+const sectionsOf = (items: any[]) => {
+  const names = [...new Set(items.map((e) => e.section || SEC[0]))].sort((a, b) => (SEC.indexOf(a) + 1 || 99) - (SEC.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  return names.map((n) => ({ n, items: items.filter((e) => (e.section || SEC[0]) === n) }));
+};
+const start = LV.find(([l]) => results.some((e) => e.level === l))?.[0] ?? "A1";
+const other = results.filter((e) => !LV.some(([l]) => l === e.level));
+const panels = LV.map(([l, n, , c]) => ({ l, n, c, secs: sectionsOf(results.filter((e) => e.level === l)) }));
 ---
-<Layout title="Exercises | Unlock">
-  <h1>Exercises</h1><p class="muted">Choose your level and practice your English.</p>
-  {groups.length === 0 && <p class="muted">No exercises available yet.</p>}
-  <div class="chips" id="chips"><button data-l="all" class="on" type="button">All</button>{LEVELS.map((l) => <button data-l={l} type="button" disabled={!groups.some((g) => g.l === l)}>{l}</button>)}</div>
-  {groups.map((g) => (<section data-l={g.l}><h2>{g.l ? `Level ${g.l}` : "Other"}</h2>
-    {g.items.map((e) => (<a class="card item" href={`${base}/${e.slug}`}><strong>{e.title}</strong><span class="muted">{e.description}</span></a>))}</section>))}
+<Layout title="Exercises | Unlock" wide>
+  <div id="home" data-start={start}>
+    <header class="hero">
+      <div class="top"><div class="logo"><span class="mono">U.</span><span><strong>UNLOCK</strong><small>LEARNING HUB</small></span></div><span class="badge">EXERCISES</span></div>
+      <h1>Your English Journey.</h1><p>Explore. Practice. Unlock your potential.</p><p class="sm">6 learning levels · Grammar · Vocabulary · Practice</p>
+    </header>
+    <h2 class="first">Explore your level</h2><p class="muted">Choose a level to access its exercise library.</p>
+    <div class="lvls">{LV.map(([l, n, d, c]) => (<button type="button" class="lvl" data-l={l} style={`--c:${c}`} aria-pressed="false"><span class="code">{l}<span class="ico">↗</span></span><b>{n}</b><span class="d">{d}</span><i></i></button>))}</div>
+    {panels.map((p) => (
+      <section class="panel" data-panel={p.l} style={`--c:${p.c}`} hidden>
+        <div class="ph"><div><h2>Level {p.l}</h2><p class="muted">{p.n} · Exercise library</p></div><span class="badge">SELECTED</span></div>
+        {p.secs.length === 0 && <p class="muted soon">Coming soon. New exercises for this level are on the way.</p>}
+        {p.secs.map((x) => (<div class="sec"><h3>{x.n}</h3><p class="muted">Select a topic to explore the available exercises.</p>{x.items.map((e) => <Topic e={e} base={base} />)}</div>))}
+      </section>
+    ))}
+    {other.length > 0 && <section class="sec"><h3>Other exercises</h3>{other.map((e) => <Topic e={e} base={base} />)}</section>}
+  </div>
   <script>
-    const chips = document.getElementById("chips")!;
-    chips.addEventListener("click", (ev) => {
-      const b = (ev.target as HTMLElement).closest("button"); if (!b || b.disabled) return;
-      chips.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-      document.querySelectorAll("section[data-l]").forEach((s) => ((s as HTMLElement).hidden = b.dataset.l !== "all" && (s as HTMLElement).dataset.l !== b.dataset.l));
-    });
+    const cards = [...document.querySelectorAll<HTMLElement>(".lvl")], panels = [...document.querySelectorAll<HTMLElement>("[data-panel]")];
+    function pick(l: string) {
+      cards.forEach((c) => { const on = c.dataset.l === l; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); c.querySelector(".ico")!.textContent = on ? "✓" : "↗"; });
+      panels.forEach((p) => (p.hidden = p.dataset.panel !== l));
+    }
+    cards.forEach((c) => c.addEventListener("click", () => pick(c.dataset.l!)));
+    pick(document.getElementById("home")!.dataset.start!);
   </script>
 </Layout>

@@ -5,7 +5,7 @@ import { getAdmin, sameOrigin } from "../../../lib/auth";
 const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
 if (!(await getAdmin(Astro.cookies))) return Astro.redirect(`${base}/admin`, 303);
 const D = db();
-const ex = await D.prepare("SELECT id,slug,title,description,status,level FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
+const ex = await D.prepare("SELECT id,slug,title,description,status,level,section,topic FROM exercises WHERE slug=?").bind(Astro.params.slug ?? "").first<any>();
 if (!ex) return new Response("Not found", { status: 404 });
 let err = "";
 const done = (m: string) => Astro.redirect(`${Astro.url.pathname}?m=${encodeURIComponent(m)}`, 303);
@@ -26,7 +26,7 @@ if (Astro.request.method === "POST") {
   if (a === "save") {
     const st = g("status") === "published" ? "published" : "draft";
     if (!g("title", 100)) err = "Title is required.";
-    else { await D.prepare("UPDATE exercises SET title=?,description=?,status=?,level=? WHERE id=?").bind(g("title", 100), g("description", 300), st, LEVELS.includes(g("level")) ? g("level") : null, ex.id).run(); return done("Saved."); }
+    else { await D.prepare("UPDATE exercises SET title=?,description=?,status=?,level=?,section=?,topic=? WHERE id=?").bind(g("title", 100), g("description", 300), st, LEVELS.includes(g("level")) ? g("level") : null, g("section", 60) || null, Number.isInteger(Number(g("topic"))) && Number(g("topic")) > 0 ? Number(g("topic")) : null, ex.id).run(); return done("Saved."); }
   } else if (a === "addq") {
     const r = build(g("prompt", 300), g("options", 600), Number(g("correct")), g("expl", 400));
     if ("error" in r) err = r.error; else { await D.prepare(INS).bind(ex.id, await nextPos(), r.prompt, r.opts, r.correct, r.expl).run(); return done("Question added."); }
@@ -51,12 +51,12 @@ if (Astro.request.method === "POST") {
   } else if (a === "dup") {
     let slug = `${ex.slug}-copy`.slice(0, 60), n = 2;
     while (await D.prepare("SELECT 1 FROM exercises WHERE slug=?").bind(slug).first()) slug = `${ex.slug}-copy-${n++}`;
-    const r = await D.prepare("INSERT INTO exercises (slug,title,description,status,level) VALUES (?,?,?,'draft',?)").bind(slug, `${ex.title} (copy)`, ex.description, ex.level).run();
+    const r = await D.prepare("INSERT INTO exercises (slug,title,description,status,level,section,topic) VALUES (?,?,?,'draft',?,?,?)").bind(slug, `${ex.title} (copy)`, ex.description, ex.level, ex.section, ex.topic).run();
     await D.prepare("INSERT INTO questions (exercise_id,position,type,prompt,options_json,correct_index,explanation) SELECT ?,position,type,prompt,options_json,correct_index,explanation FROM questions WHERE exercise_id=?").bind(r.meta.last_row_id, ex.id).run();
     return Astro.redirect(`${base}/admin/edit/${slug}?m=Duplicated.`, 303);
   }
 }
-const cur = err ? await D.prepare("SELECT title,description,status,level FROM exercises WHERE id=?").bind(ex.id).first<any>() : ex;
+const cur = err ? await D.prepare("SELECT title,description,status,level,section,topic FROM exercises WHERE id=?").bind(ex.id).first<any>() : ex;
 const qs = (await D.prepare("SELECT q.*,(SELECT COUNT(*) FROM attempt_answers a WHERE a.question_id=q.id) n FROM questions q WHERE exercise_id=? ORDER BY position").bind(ex.id).all<any>()).results;
 const ok = Astro.url.searchParams.get("m");
 ---
@@ -68,6 +68,9 @@ const ok = Astro.url.searchParams.get("m");
     <label>Title</label><input type="text" name="title" value={cur.title} maxlength="100" required />
     <label>Description</label><input type="text" name="description" value={cur.description ?? ""} maxlength="300" />
     <label>Level</label><select name="level"><option value="">No level</option>{LEVELS.map((l) => <option value={l} selected={cur.level === l}>{l}</option>)}</select>
+    <label>Section (e.g. Grammar & Vocabulary)</label><input type="text" name="section" list="secs" value={cur.section ?? ""} maxlength="60" placeholder="Grammar & Vocabulary" />
+    <datalist id="secs"><option value="Grammar & Vocabulary"></option><option value="Reading"></option><option value="Listening"></option><option value="Speaking"></option></datalist>
+    <label>Topic number (order in the list)</label><input type="number" name="topic" value={cur.topic ?? ""} min="1" max="999" />
     <label>Status</label><select name="status"><option value="draft" selected={cur.status !== "published"}>Draft (hidden)</option><option value="published" selected={cur.status === "published"}>Published</option></select>
     <p class="muted">URL: {base}/{ex.slug} (cannot be changed)</p>
     <button type="submit">Save</button></form>
