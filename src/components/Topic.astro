@@ -1,4 +1,4 @@
 ---
 const { e, base } = Astro.props;
 ---
-<a class="topic" href={`${base}/${e.slug}`}><span><strong>{e.title}</strong><small>{e.topic ? `Topic ${String(e.topic).padStart(2, "0")}` : e.description}</small></span><em>›</em></a>
+<a class="topic" data-slug={e.slug} href={`${base}/${e.slug}`}><span><strong>{e.title}</strong> <span class="done" hidden>✓ Done</span><small>{e.topic ? `Topic ${String(e.topic).padStart(2, "0")}` : e.description}</small></span><em>›</em></a>

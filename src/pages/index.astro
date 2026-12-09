@@ -19,13 +19,20 @@ const other = results.filter((e) => !LV.some(([l]) => l === e.level));
 const panels = LV.map(([l, n, , c]) => ({ l, n, c, secs: sectionsOf(results.filter((e) => e.level === l)) }));
 ---
 <Layout title="Exercises | Unlock" wide>
-  <div id="home" data-start={start}>
+  <div id="home" data-start={start} data-base={base}>
     <header class="hero">
       <div class="top"><div class="logo"><span class="mono">U.</span><span><strong>UNLOCK</strong><small>LEARNING HUB</small></span></div><span class="badge">EXERCISES</span></div>
       <h1>Your English Journey.</h1><p>Explore. Practice. Unlock your potential.</p><p class="sm">6 learning levels · Grammar · Vocabulary · Practice</p>
     </header>
+    <div class="card ident">
+      <form id="idf" novalidate><label for="ie">Your e-mail (optional)</label>
+        <div class="row"><input id="ie" type="email" autocomplete="email" placeholder="name@email.com" /><button type="submit">See my progress</button></div>
+        <p class="muted">We use it to mark the exercises you have already done. Scores are never shown here.</p></form>
+      <p id="idin" hidden>Showing progress for <strong id="iem"></strong> · <button type="button" id="notme" class="link">Not me</button></p>
+      <p class="err" id="ierr" role="alert"></p>
+    </div>
     <h2 class="first">Explore your level</h2><p class="muted">Choose a level to access its exercise library.</p>
-    <div class="lvls">{LV.map(([l, n, d, c]) => (<button type="button" class="lvl" data-l={l} style={`--c:${c}`} aria-pressed="false"><span class="code">{l}<span class="ico">↗</span></span><b>{n}</b><span class="d">{d}</span><i></i></button>))}</div>
+    <div class="lvls">{LV.map(([l, n, d, c]) => (<button type="button" class="lvl" data-l={l} style={`--c:${c}`} aria-pressed="false"><span class="code">{l}<span class="ico">↗</span></span><b>{n}</b><span class="d">{d}</span><span class="prog"></span><i></i></button>))}</div>
     {panels.map((p) => (
       <section class="panel" data-panel={p.l} style={`--c:${p.c}`} hidden>
         <div class="ph"><div><h2>Level {p.l}</h2><p class="muted">{p.n} · Exercise library</p></div><span class="badge">SELECTED</span></div>
@@ -42,6 +49,29 @@ const panels = LV.map(([l, n, , c]) => ({ l, n, c, secs: sectionsOf(results.filt
       panels.forEach((p) => (p.hidden = p.dataset.panel !== l));
     }
     cards.forEach((c) => c.addEventListener("click", () => pick(c.dataset.l!)));
-    pick(document.getElementById("home")!.dataset.start!);
+    const home = document.getElementById("home")!, base = home.dataset.base!;
+    const $ = (i: string) => document.getElementById(i)!;
+    const L = { g: (k: string) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, d: (...k: string[]) => { try { k.forEach((x) => localStorage.removeItem(x)); } catch {} } };
+    const topics = [...document.querySelectorAll<HTMLElement>(".topic")];
+    function mark(done: string[] | null) {
+      topics.forEach((t) => (t.querySelector<HTMLElement>(".done")!.hidden = !done || !done.includes(t.dataset.slug!)));
+      cards.forEach((c) => {
+        const items = [...document.querySelectorAll<HTMLElement>(`[data-panel="${c.dataset.l}"] .topic`)];
+        c.querySelector(".prog")!.textContent = done && items.length ? `${items.filter((t) => done.includes(t.dataset.slug!)).length} of ${items.length} done` : "";
+      });
+      ($("idf") as HTMLElement).hidden = !!done; $("idin").hidden = !done;
+    }
+    async function load(email: string) {
+      $("ierr").textContent = "";
+      try {
+        const r = await fetch(`${base}/api/progress`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error || "Something went wrong.");
+        $("iem").textContent = email; mark(j.done); try { localStorage.setItem("unlock_email", email); } catch {}
+      } catch (e: any) { $("ierr").textContent = e.message; }
+    }
+    $("idf").addEventListener("submit", (ev) => { ev.preventDefault(); load(($("ie") as HTMLInputElement).value.trim().toLowerCase()); });
+    $("notme").addEventListener("click", () => { L.d("unlock_email", "unlock_name", "unlock_consent"); ($("ie") as HTMLInputElement).value = ""; mark(null); });
+    pick(home.dataset.start!);
+    if (L.g("unlock_email")) load(L.g("unlock_email"));
   </script>
 </Layout>

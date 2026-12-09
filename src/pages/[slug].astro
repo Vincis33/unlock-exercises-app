@@ -17,7 +17,7 @@ if (!ex || (ex.status !== "published" && !(await getAdmin(Astro.cookies)))) retu
         <label for="n">Name</label><input id="n" type="text" autocomplete="name" required />
         <label for="e">E-mail</label><input id="e" type="email" autocomplete="email" required />
         <input class="hp" id="w" tabindex="-1" autocomplete="off" aria-hidden="true" />
-        <label class="chk"><input id="c" type="checkbox" /> <span>I am 18 or older, or my parent/guardian agrees, and I agree that Unlock Learning Hub stores my name, e-mail and results to record my progress. <a href="https://unlock.art.br/utility-pages/unlock-privacy-policy" target="_blank" rel="noopener">Privacy policy</a></span></label>
+        <label class="chk" id="cl"><input id="c" type="checkbox" /> <span>I am 18 or older, or my parent/guardian agrees, and I agree that Unlock Learning Hub stores my name, e-mail and results to record my progress. <a href="https://unlock.art.br/utility-pages/unlock-privacy-policy" target="_blank" rel="noopener">Privacy policy</a></span></label>
         <details class="muted" style="margin-top:10px"><summary>What we store</summary><p>Your name, e-mail, answers to this exercise and your scores. We use them only to show your results and help your teachers follow your progress. We do not sell or share them. To see or delete your data, write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p></details>
         <button class="full" id="go" type="submit">Start</button><div class="err" id="err" role="alert"></div>
       </form>
@@ -66,11 +66,13 @@ if (!ex || (ex.status !== "published" && !(await getAdmin(Astro.cookies)))) retu
     async function start() {
       $("err").textContent = ""; ($("go") as HTMLButtonElement).disabled = true;
       try {
-        const r = await post("start", { slug, name, email, consent: ($("c") as HTMLInputElement).checked, website: ($("w") as HTMLInputElement).value });
-        attemptId = r.attemptId; qs = r.questions; i = 0; show("s-q"); render();
+        const r = await post("start", { slug, name, email, consent: ($("c") as HTMLInputElement).checked || L.g("unlock_consent") === "1", website: ($("w") as HTMLInputElement).value });
+        attemptId = r.attemptId; L.s("unlock_email", email); L.s("unlock_name", name); L.s("unlock_consent", "1"); qs = r.questions; i = 0; show("s-q"); render();
       } catch (e: any) { $("err").textContent = e.message; } finally { ($("go") as HTMLButtonElement).disabled = false; }
     }
     $("f").onsubmit = (ev) => { ev.preventDefault(); name = ($("n") as HTMLInputElement).value; email = ($("e") as HTMLInputElement).value; start(); };
     $("again").onclick = start;
+    ($("n") as HTMLInputElement).value = L.g("unlock_name"); ($("e") as HTMLInputElement).value = L.g("unlock_email");
+    if (L.g("unlock_consent") === "1") $("cl").classList.add("hidden");
   </script>
 </Layout>
