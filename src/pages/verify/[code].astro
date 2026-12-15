@@ -1,0 +1,30 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { db } from "../../lib/api";
+const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+const code = String(Astro.params.code ?? "").toUpperCase();
+const c = /^UNL-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)
+  ? await db().prepare("SELECT c.name,c.percent,c.issued_at,e.title,e.level FROM certificates c JOIN exercises e ON e.id=c.exercise_id WHERE c.code=?").bind(code).first<any>() : null;
+const date = c ? new Date(c.issued_at.replace(" ", "T") + "Z").toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) : "";
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+---
+<Layout title="Certificate verification | Unlock">
+  <div class="card">
+    {c ? (<>
+      <h1>✓ Valid certificate</h1>
+      <p class="muted">Code {code}</p>
+      <table><tbody>
+        <tr><th style="text-align:left;padding-right:14px">Name</th><td>{c.name}</td></tr>
+        <tr><th style="text-align:left">Exercise</th><td>{c.title}{c.level ? ` (${c.level})` : ""}</td></tr>
+        <tr><th style="text-align:left">Score</th><td>{c.percent}%</td></tr>
+        <tr><th style="text-align:left">Issued</th><td>{date}</td></tr>
+        <tr><th style="text-align:left">Issuer</th><td>Unlock Learning Hub</td></tr>
+      </tbody></table>
+      <p class="muted" style="margin-top:12px">Name as informed by the participant. This certificate confirms that the practice test was completed; it does not verify identity.</p>
+    </>) : (<>
+      <h1>Certificate not found</h1>
+      <p class="muted">We could not find a certificate with this code. Please check the code and try again.</p>
+    </>)}
+    <p><a href={`${base}/verify`}>Verify another certificate</a></p>
+  </div>
+</Layout>

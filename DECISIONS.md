@@ -17,3 +17,11 @@
 - **Dossier PDF (later):** only ADMIN can generate; built on demand from Zoho data + portal data; never e-mailed or attached automatically; not stored. Shows course name and % per exercise.
 - CSV exports are generated on demand from the database. Detailed answers are kept only for the latest attempt.
 - Credentials (admin password, Zoho, ZeptoMail) only as secret environment variables, never in code.
+
+## Updates (15 Dec 2026)
+- No Zoho attachments of PDFs. Report and certificate are generated in the portal only (browser download). No e-mail sending for now (no ZeptoMail/DNS needed).
+- Certificate: A4 landscape, English, minimum 70% per exercise, name = the name typed by the participant (NOT from Zoho; many participants are prospects). Footer: "Name as informed by the participant. This certificate confirms that the practice test was completed; it does not verify identity." Same notice on the public verification page (code-based). Estimated workload line: 1 hour, written study content and practice test (confirm if the same for all exercises).
+- Portal DB is the source of truth; Zoho later receives a summary (one row per participant+exercise) via a custom module, queued with retry. Zoho also used to read in-class activities for the dossier.
+- Zoho Lead is created ONLY if, at the end of the test, the person voluntarily provides a WhatsApp number on a promo screen (explicit opt-in). Without it, no Zoho connection for that person. Check existing Contact/Lead by e-mail first to avoid duplicates.
+- DECIDED: the official result is the attempt with the HIGHEST score (ties: most recent). Only that attempt's detailed answers are kept; every attempt's final score is kept. Statistics and dossier use the best attempt. Workload: 1 hour for all exercises (read the content + watch a reinforcement video + test).
+- 1c built: certificate (A4 landscape, minimum 70% on the best score) downloaded from the final screen; public verification page /verify/CODE (name, exercise, score, date; noindex). Certificates are deleted when the teacher deletes a participant.

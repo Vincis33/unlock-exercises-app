@@ -10,12 +10,13 @@ export const POST: APIRoute = async ({ request }) => {
   if (s.n < total) return bad("Please answer all questions first.");
   const wrong = total - s.c, percent = Math.round((s.c / total) * 1000) / 10;
   const no = ((await D.prepare("SELECT MAX(attempt_no) m FROM attempt_scores WHERE exercise_id=? AND participant_id=?").bind(at.exercise_id, at.participant_id).first<any>()).m ?? 0) + 1;
-  // keep every final score, but only the latest attempt's answers
+  await D.prepare("INSERT INTO attempt_scores (exercise_id,participant_id,attempt_no,correct,wrong,percent,attempt_id) VALUES (?,?,?,?,?,?,?)").bind(at.exercise_id, at.participant_id, no, s.c, wrong, percent, b.attemptId).run();
+  await D.prepare("UPDATE attempts SET status='completed' WHERE id=?").bind(b.attemptId).run();
+  // the official attempt is the one with the highest score (ties: the most recent); only its answers are kept
+  const best = await D.prepare("SELECT attempt_id, percent FROM attempt_scores WHERE exercise_id=? AND participant_id=? ORDER BY percent DESC, attempt_no DESC LIMIT 1").bind(at.exercise_id, at.participant_id).first<any>();
   await D.batch([
-    D.prepare("DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM attempts WHERE exercise_id=? AND participant_id=? AND id<>?)").bind(at.exercise_id, at.participant_id, b.attemptId),
-    D.prepare("DELETE FROM attempts WHERE exercise_id=? AND participant_id=? AND id<>?").bind(at.exercise_id, at.participant_id, b.attemptId),
-    D.prepare("INSERT INTO attempt_scores (exercise_id,participant_id,attempt_no,correct,wrong,percent) VALUES (?,?,?,?,?,?)").bind(at.exercise_id, at.participant_id, no, s.c, wrong, percent),
-    D.prepare("UPDATE attempts SET status='completed' WHERE id=?").bind(b.attemptId),
+    D.prepare("DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM attempts WHERE exercise_id=? AND participant_id=? AND id<>?)").bind(at.exercise_id, at.participant_id, best.attempt_id),
+    D.prepare("DELETE FROM attempts WHERE exercise_id=? AND participant_id=? AND id<>?").bind(at.exercise_id, at.participant_id, best.attempt_id),
   ]);
-  return json({ correct: s.c, wrong, total, percent, attemptNo: no });
+  return json({ correct: s.c, wrong, total, percent, attemptNo: no, best: best.percent });
 };

@@ -1,0 +1,15 @@
+---
+import Layout from "../../layouts/Layout.astro";
+const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+const q = (Astro.url.searchParams.get("code") ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+if (q.length === 15 && q.startsWith("UNL")) return Astro.redirect(`${base}/verify/UNL-${q.slice(3, 7)}-${q.slice(7, 11)}-${q.slice(11, 15)}`, 303);
+---
+<Layout title="Verify a certificate | Unlock">
+  <div class="card">
+    <h1>Verify a certificate</h1>
+    <p class="muted">Type the code printed on the certificate.</p>
+    <form method="get"><label for="c">Certificate code</label><input id="c" name="code" placeholder="UNL-XXXX-XXXX-XXXX" autocomplete="off" required />
+    <button class="full" type="submit">Verify</button></form>
+    {Astro.url.searchParams.has("code") && <p class="fb bad" style="margin-top:12px">That code does not look right. Please check it and try again.</p>}
+  </div>
+</Layout>

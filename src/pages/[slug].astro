@@ -31,6 +31,9 @@ if (!ex || (ex.status !== "published" && !(await getAdmin(Astro.cookies)))) retu
       <h1>Your score</h1><div class="big" id="pct"></div><p id="det"></p>
       <button class="full" id="pdf" type="button">Download my report (PDF)</button>
       <p class="muted" id="pdfn" style="margin-top:8px">Your report is created on your device. Nothing is sent anywhere.</p>
+      <p class="muted" id="bestn"></p>
+      <button class="full" id="cert" type="button">Download my certificate (PDF)</button>
+      <p class="muted" id="certn" style="margin-top:8px"></p>
       <button class="full alt" id="again">Try again</button>
     </section>
   </div>
@@ -64,7 +67,11 @@ if (!ex || (ex.status !== "published" && !(await getAdmin(Astro.cookies)))) retu
     }
     $("nx").onclick = async () => {
       if (++i < qs.length) return render();
-      try { const r = await post("finish", { attemptId }); last = r; $("pct").textContent = `${r.percent}%`; $("det").textContent = `${r.correct} correct, ${r.wrong} wrong (out of ${r.total}).`; show("s-end"); }
+      try { const r = await post("finish", { attemptId }); last = r; $("pct").textContent = `${r.percent}%`; $("det").textContent = `${r.correct} correct, ${r.wrong} wrong (out of ${r.total}).`;
+        const ok = r.best >= 70; $("cert").classList.toggle("hidden", !ok);
+        $("bestn").textContent = r.best > r.percent ? `Your best score for this exercise is ${r.best}%. It is the one that counts.` : "";
+        $("certn").textContent = ok ? "Your certificate includes your name as you typed it." : "Score 70% or more to get a certificate.";
+        show("s-end"); }
       catch (e: any) { $("fb").className = "fb bad"; $("fb").textContent = e.message; i = qs.length - 1; }
     };
     async function start() {
@@ -84,6 +91,16 @@ if (!ex || (ex.status !== "published" && !(await getAdmin(Astro.cookies)))) retu
         doc.save(`Unlock - ${exTitle.replace(/[^\w ]+/g, "").trim()} - Report.pdf`);
       } catch { $("pdfn").textContent = "Could not create the PDF. Please try again."; }
       b.disabled = false; b.textContent = "Download my report (PDF)";
+    };
+    $("cert").onclick = async () => {
+      const b = $("cert") as HTMLButtonElement; b.disabled = true; b.textContent = "Creating certificate...";
+      try {
+        const c = await post("certificate", { attemptId });
+        const { buildCertificate } = await import("../lib/certificate");
+        const doc = buildCertificate({ name: c.name, exercise: c.title, level: c.level, percent: c.percent, issuedAt: c.issuedAt, code: c.code, verifyUrl: `${location.origin}${base}/verify/${c.code}` });
+        doc.save(`Unlock - ${c.title.replace(/[^\w ]+/g, "").trim()} - Certificate.pdf`);
+      } catch (e: any) { $("certn").textContent = e.message || "Could not create the certificate. Please try again."; }
+      b.disabled = false; b.textContent = "Download my certificate (PDF)";
     };
     ($("n") as HTMLInputElement).value = L.g("unlock_name"); ($("e") as HTMLInputElement).value = L.g("unlock_email");
     if (L.g("unlock_consent") === "1") $("cl").classList.add("hidden");
