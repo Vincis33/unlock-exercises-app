@@ -19,8 +19,24 @@ async function bootstrap() {
   if ((await D.prepare("SELECT COUNT(*) n FROM admin_users").first<any>()).n > 0 || !e.ADMIN_EMAIL || !e.ADMIN_PASSWORD) return;
   await D.prepare("INSERT OR IGNORE INTO admin_users (email,pw) VALUES (?,?)").bind(String(e.ADMIN_EMAIL).trim().toLowerCase(), await hashPw(String(e.ADMIN_PASSWORD))).run();
 }
+// One-time password reset: if the secret variable ADMIN_RESET_PASSWORD is set, logging in as ADMIN_EMAIL with exactly that
+// value sets it as the new password. It works only ONCE per value (recorded in the flags table).
+async function oneTimeReset(email: string, pw: string) {
+  const e = env as any, D = db();
+  if (!e.ADMIN_RESET_PASSWORD || !e.ADMIN_EMAIL || email !== String(e.ADMIN_EMAIL).trim().toLowerCase()) return;
+  if ((await sha(pw)) !== (await sha(String(e.ADMIN_RESET_PASSWORD)))) return;
+  const flag = "reset:" + (await sha(String(e.ADMIN_RESET_PASSWORD)));
+  if (await D.prepare("SELECT 1 x FROM flags WHERE k=?").bind(flag).first()) return;
+  const h = await hashPw(pw);
+  await D.batch([
+    D.prepare("INSERT OR IGNORE INTO admin_users (email,pw) VALUES (?,?)").bind(email, h),
+    D.prepare("UPDATE admin_users SET pw=? WHERE email=?").bind(h, email),
+    D.prepare("DELETE FROM login_failures WHERE email=?").bind(email),
+    D.prepare("INSERT INTO flags (k) VALUES (?)").bind(flag),
+  ]);
+}
 export async function login(email: string, pw: string, cookies: any, base: string) {
-  const D = db(); email = email.trim().toLowerCase(); await bootstrap();
+  const D = db(); email = email.trim().toLowerCase(); await bootstrap(); await oneTimeReset(email, pw);
   const f = await D.prepare("SELECT COUNT(*) n FROM login_failures WHERE email=? AND at>datetime('now','-15 minutes')").bind(email).first<any>();
   if (f.n >= 5) return { ok: false, error: "Too many attempts. Try again in 15 minutes." };
   const u = await D.prepare("SELECT id,pw FROM admin_users WHERE email=?").bind(email).first<any>();

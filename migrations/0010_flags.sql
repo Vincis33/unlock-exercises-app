@@ -1,0 +1,1 @@
+CREATE TABLE flags (k TEXT PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')));
