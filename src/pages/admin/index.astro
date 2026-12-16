@@ -3,7 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import { db } from "../../lib/api";
 import { getAdmin, login, logout, addAdmin, changePw, sameOrigin } from "../../lib/auth";
 const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-let msg = "", ok = "";
+let msg = "", ok = Astro.url.searchParams.get("m") ?? "";
 let me = await getAdmin(Astro.cookies);
 if (Astro.request.method === "POST") {
   if (!sameOrigin(Astro.request)) return new Response("Forbidden", { status: 403 });

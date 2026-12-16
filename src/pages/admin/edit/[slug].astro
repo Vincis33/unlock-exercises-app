@@ -48,6 +48,23 @@ if (Astro.request.method === "POST") {
     }
     if (!err && !rows.length) err = "Nothing to import.";
     if (!err) { const p0 = await nextPos(); await D.batch(rows.map((r, i) => D.prepare(INS).bind(ex.id, p0 + i, r.prompt, r.opts, r.correct, r.expl))); return done(`${rows.length} questions imported.`); }
+  } else if (a === "delallq") {
+    const r = await D.prepare("DELETE FROM questions WHERE exercise_id=? AND NOT EXISTS (SELECT 1 FROM attempt_answers WHERE question_id=questions.id)").bind(ex.id).run();
+    const left = (await D.prepare("SELECT COUNT(*) n FROM questions WHERE exercise_id=?").bind(ex.id).first<any>()).n;
+    return done(`${r.meta.changes} questions deleted.` + (left ? ` ${left} could not be deleted because students already answered them.` : ""));
+  } else if (a === "delex") {
+    if (g("confirm", 80).toLowerCase() !== ex.slug) err = "To delete the exercise, type its URL name exactly as shown.";
+    else {
+      await D.batch([
+        D.prepare("DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM attempts WHERE exercise_id=?)").bind(ex.id),
+        D.prepare("DELETE FROM attempts WHERE exercise_id=?").bind(ex.id),
+        D.prepare("DELETE FROM attempt_scores WHERE exercise_id=?").bind(ex.id),
+        D.prepare("DELETE FROM certificates WHERE exercise_id=?").bind(ex.id),
+        D.prepare("DELETE FROM questions WHERE exercise_id=?").bind(ex.id),
+        D.prepare("DELETE FROM exercises WHERE id=?").bind(ex.id),
+      ]);
+      return Astro.redirect(`${base}/admin?m=${encodeURIComponent("Exercise deleted.")}`, 303);
+    }
   } else if (a === "dup") {
     let slug = `${ex.slug}-copy`.slice(0, 60), n = 2;
     while (await D.prepare("SELECT 1 FROM exercises WHERE slug=?").bind(slug).first()) slug = `${ex.slug}-copy-${n++}`;
@@ -76,6 +93,7 @@ const ok = Astro.url.searchParams.get("m");
     <button type="submit">Save</button></form>
   <form method="post" style="margin-top:8px"><input type="hidden" name="action" value="dup" /><button type="submit">Duplicate as draft</button></form>
   <h2>Questions ({qs.length})</h2>
+  {qs.length > 0 && <form method="post" onsubmit="return confirm('Delete ALL questions of this exercise that have no answers yet?')"><input type="hidden" name="action" value="delallq" /><button type="submit" style="background:var(--no);margin-bottom:10px">Delete all questions</button></form>}
   {qs.map((q) => (<details class="card" style="margin-bottom:8px"><summary>{q.position}. {q.prompt} {q.n > 0 && <span class="muted">· {q.n} answers</span>}</summary>
     <form method="post"><input type="hidden" name="action" value="editq" /><input type="hidden" name="qid" value={q.id} />
       <label>Question</label><input type="text" name="prompt" value={q.prompt} maxlength="300" required />
@@ -97,4 +115,9 @@ const ok = Astro.url.searchParams.get("m");
     <p class="muted">One per line: question | option | option | ... | correct number | explanation</p>
     <textarea name="bulk" rows="6" placeholder="I do ___ like cold days. | NO | NOT | 2 | After do, use not before the verb."></textarea>
     <button class="full" type="submit">Import</button></form>
+  <h2>Delete exercise</h2>
+  <form method="post" class="card" onsubmit="return confirm('Delete this exercise and ALL its questions, results and certificates? This cannot be undone.')"><input type="hidden" name="action" value="delex" />
+    <p class="muted">This permanently deletes the exercise, its questions, all attempts, scores and certificates issued for it. Students are not deleted. To confirm, type <b>{ex.slug}</b> below.</p>
+    <input type="text" name="confirm" autocomplete="off" placeholder={ex.slug} required />
+    <button class="full" style="background:var(--no)" type="submit">Delete this exercise</button></form>
 </Layout>
