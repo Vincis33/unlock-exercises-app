@@ -29,3 +29,4 @@
 - Admin per-question table (sorted by lowest % correct, with the most chosen wrong answer and full distribution) and a question-level CSV (/admin/csv/questions/slug, no personal data).
 - Admin edit page: 'Delete all questions' (only those without answers) and 'Delete this exercise' (type the URL name to confirm; removes questions, attempts, scores and certificates of that exercise; participants are kept).
 - The order number (topic) only sorts the list; it is NOT shown to students. Each list item shows the exercise description.
+- Home page progress: each level card and panel shows 'N of M done · P%' with a progress bar (completion = exercises done / exercises published in the level; scores are never shown).

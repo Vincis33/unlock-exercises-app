@@ -32,10 +32,11 @@ const panels = LV.map(([l, n, , c]) => ({ l, n, c, secs: sectionsOf(results.filt
       <p class="err" id="ierr" role="alert"></p>
     </div>
     <h2 class="first">Explore your level</h2><p class="muted">Choose a level to access its exercise library.</p>
-    <div class="lvls">{LV.map(([l, n, d, c]) => (<button type="button" class="lvl" data-l={l} style={`--c:${c}`} aria-pressed="false"><span class="code">{l}<span class="ico">↗</span></span><b>{n}</b><span class="d">{d}</span><span class="prog"></span><i></i></button>))}</div>
+    <div class="lvls">{LV.map(([l, n, d, c]) => (<button type="button" class="lvl" data-l={l} style={`--c:${c}`} aria-pressed="false"><span class="code">{l}<span class="ico">↗</span></span><b>{n}</b><span class="d">{d}</span><span class="prog"></span><span class="track" hidden><span class="fill"></span></span><i></i></button>))}</div>
     {panels.map((p) => (
       <section class="panel" data-panel={p.l} style={`--c:${p.c}`} hidden>
         <div class="ph"><div><h2>Level {p.l}</h2><p class="muted">{p.n} · Exercise library</p></div><span class="badge">SELECTED</span></div>
+        <div class="pp" hidden><b class="ptxt"></b><span class="track"><span class="fill"></span></span></div>
         {p.secs.length === 0 && <p class="muted soon">Coming soon. New exercises for this level are on the way.</p>}
         {p.secs.map((x) => (<div class="sec"><h3>{x.n}</h3><p class="muted">Select a topic to explore the available exercises.</p>{x.items.map((e) => <Topic e={e} base={base} />)}</div>))}
       </section>
@@ -56,8 +57,12 @@ const panels = LV.map(([l, n, , c]) => ({ l, n, c, secs: sectionsOf(results.filt
     function mark(done: string[] | null) {
       topics.forEach((t) => (t.querySelector<HTMLElement>(".done")!.hidden = !done || !done.includes(t.dataset.slug!)));
       cards.forEach((c) => {
-        const items = [...document.querySelectorAll<HTMLElement>(`[data-panel="${c.dataset.l}"] .topic`)];
-        c.querySelector(".prog")!.textContent = done && items.length ? `${items.filter((t) => done.includes(t.dataset.slug!)).length} of ${items.length} done` : "";
+        const l = c.dataset.l, items = [...document.querySelectorAll<HTMLElement>(`[data-panel="${l}"] .topic`)];
+        const d = done ? items.filter((t) => done.includes(t.dataset.slug!)).length : 0, n = items.length, pct = n ? Math.round((d / n) * 100) : 0, show = !!done && n > 0;
+        c.querySelector(".prog")!.textContent = show ? `${d} of ${n} done · ${pct}%` : "";
+        const ct = c.querySelector<HTMLElement>(".track")!; ct.hidden = !show; ct.querySelector<HTMLElement>(".fill")!.style.width = `${pct}%`;
+        const pp = document.querySelector<HTMLElement>(`[data-panel="${l}"] .pp`)!; pp.hidden = !show;
+        pp.querySelector(".ptxt")!.textContent = `${pct}% complete (${d} of ${n} exercises)`; pp.querySelector<HTMLElement>(".fill")!.style.width = `${pct}%`;
       });
       ($("idf") as HTMLElement).hidden = !!done; $("idin").hidden = !done;
     }
