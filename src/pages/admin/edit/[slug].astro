@@ -87,7 +87,7 @@ const ok = Astro.url.searchParams.get("m");
     <label>Level</label><select name="level"><option value="">No level</option>{LEVELS.map((l) => <option value={l} selected={cur.level === l}>{l}</option>)}</select>
     <label>Section (e.g. Grammar & Vocabulary)</label><input type="text" name="section" list="secs" value={cur.section ?? ""} maxlength="60" placeholder="Grammar & Vocabulary" />
     <datalist id="secs"><option value="Grammar & Vocabulary"></option><option value="Reading"></option><option value="Listening"></option><option value="Speaking"></option></datalist>
-    <label>Topic number (order in the list)</label><input type="number" name="topic" value={cur.topic ?? ""} min="1" max="999" />
+    <label>Order in the list (1 = first; students do not see this number)</label><input type="number" name="topic" value={cur.topic ?? ""} min="1" max="999" />
     <label>Status</label><select name="status"><option value="draft" selected={cur.status !== "published"}>Draft (hidden)</option><option value="published" selected={cur.status === "published"}>Published</option></select>
     <p class="muted">URL: {base}/{ex.slug} (cannot be changed)</p>
     <button type="submit">Save</button></form>

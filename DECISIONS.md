@@ -28,3 +28,4 @@
 - Admin password recovery: secret env var ADMIN_RESET_PASSWORD. Logging in as ADMIN_EMAIL with exactly that value sets it as the new password, ONCE per value (flags table). Delete the variable afterwards and change the password in the admin panel.
 - Admin per-question table (sorted by lowest % correct, with the most chosen wrong answer and full distribution) and a question-level CSV (/admin/csv/questions/slug, no personal data).
 - Admin edit page: 'Delete all questions' (only those without answers) and 'Delete this exercise' (type the URL name to confirm; removes questions, attempts, scores and certificates of that exercise; participants are kept).
+- The order number (topic) only sorts the list; it is NOT shown to students. Each list item shows the exercise description.
