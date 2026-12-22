@@ -40,9 +40,15 @@ const team = me ? (await D.prepare("SELECT email FROM admin_users ORDER BY id").
     <p class="muted">Signed in as {me.email}</p>
     <form method="post"><input type="hidden" name="action" value="logout" /><button type="submit">Sign out</button></form>
     <h2>Exercises</h2>
+    <div class="chips" id="tabs" role="tablist">
+      <button type="button" data-t="all">All ({ex.length})</button>
+      {["A1", "A2", "B1", "B2", "C1", "C2"].map((l) => <button type="button" data-t={l}>{l} ({ex.filter((e) => e.level === l).length})</button>)}
+      {ex.some((e) => !e.level) && <button type="button" data-t="none">No level ({ex.filter((e) => !e.level).length})</button>}
+    </div>
     <div class="tw"><table><thead><tr><th>Exercise</th><th>Level</th><th>Order</th><th>Participants</th><th>Attempts</th><th>Avg. (best attempts)</th><th>Status</th><th></th></tr></thead><tbody>
-      {ex.map((e) => (<tr><td><a href={`${base}/admin/${e.slug}`}>{e.title}</a></td><td>{e.level ?? "-"}</td><td>{e.topic ?? "-"}</td><td>{e.people}</td><td>{e.attempts}</td><td>{e.avg ?? "-"}{e.avg != null && "%"}</td><td>{e.status}</td><td><a href={`${base}/admin/edit/${e.slug}`}>Edit</a></td></tr>))}
+      {ex.map((e) => (<tr data-l={e.level ?? "none"}><td><a href={`${base}/admin/${e.slug}`}>{e.title}</a></td><td>{e.level ?? "-"}</td><td>{e.topic ?? "-"}</td><td>{e.people}</td><td>{e.attempts}</td><td>{e.avg ?? "-"}{e.avg != null && "%"}</td><td>{e.status}</td><td><a href={`${base}/admin/edit/${e.slug}`}>Edit</a></td></tr>))}
     </tbody></table></div>
+    <p class="muted" id="emptytab" hidden>No exercises in this level yet.</p>
     <form method="post" class="card" style="margin-top:12px"><input type="hidden" name="action" value="new" /><strong>New exercise</strong>
       <label for="nt">Title</label><input id="nt" name="title" type="text" maxlength="100" required />
       <label for="ns">URL name (e.g. present-simple)</label><input id="ns" name="slug" type="text" pattern="[a-z0-9\-]{2,60}" required />
@@ -58,4 +64,19 @@ const team = me ? (await D.prepare("SELECT email FROM admin_users ORDER BY id").
       <label for="xp">New password (min. 10 characters)</label><input id="xp" name="next" type="password" minlength="10" required autocomplete="new-password" />
       <button class="full" type="submit">Change</button></form>
   </>)}
+  <script>
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>("#tabs button")], rows = [...document.querySelectorAll<HTMLElement>("tbody tr[data-l]")];
+    if (tabs.length) {
+      const KEY = "unlock_admin_tab";
+      const show = (t: string) => {
+        tabs.forEach((b) => b.classList.toggle("on", b.dataset.t === t)); let n = 0;
+        rows.forEach((r) => { const v = t === "all" || r.dataset.l === t; r.hidden = !v; if (v) n++; });
+        document.getElementById("emptytab")!.hidden = n > 0; try { sessionStorage.setItem(KEY, t); } catch {}
+      };
+      tabs.forEach((b) => b.addEventListener("click", () => show(b.dataset.t!)));
+      let saved = ""; try { saved = sessionStorage.getItem(KEY) || ""; } catch {}
+      const first = tabs.find((b) => b.dataset.t !== "all" && /\((?!0\))/.test(b.textContent || ""))?.dataset.t ?? "all";
+      show(tabs.some((b) => b.dataset.t === saved) ? saved : first);
+    }
+  </script>
 </Layout>
