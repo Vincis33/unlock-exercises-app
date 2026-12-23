@@ -6,7 +6,7 @@ const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
 const LV = [
   ["A1", "Beginner", "Primeiros passos no inglês.", "#037931"], ["A2", "Elementary", "Construindo sua comunicação.", "#5b9a1f"],
   ["B1", "Intermediate", "Mais autonomia e fluência.", "#a88600"], ["B2", "Upper Intermediate", "Comunicação com mais precisão.", "#d9741a"],
-  ["C1", "Advanced", "Refinando seu domínio do idioma.", "#9f390d"], ["C2", "Proficiency", "Domínio e sofisticação linguística.", "#5a3410"],
+  ["C1", "Advanced", "Refinando seu domínio do idioma.", "#9f390d"], ["C2", "Fluent", "Domínio e sofisticação linguística.", "#5a3410"],
 ];
 const SEC = ["Grammar & Vocabulary", "Reading", "Listening", "Speaking"];
 const { results } = await db().prepare("SELECT slug,title,description,level,section,topic FROM exercises WHERE status='published' ORDER BY topic IS NULL, topic, id").all<any>();
